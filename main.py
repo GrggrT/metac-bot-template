@@ -44,6 +44,13 @@ from forecasting_tools import (
 dotenv.load_dotenv()
 logger = logging.getLogger(__name__)
 
+# ---- Models (all through OpenRouter; one OPENROUTER_API_KEY is enough) ----
+# Prices checked 2026-11-29 at https://openrouter.ai/api/v1/models
+FORECAST_MODEL = "openrouter/openai/gpt-6.2-sol"  # final forecast
+RESEARCH_MODEL = "openrouter/openai/gpt-6.2-sol:online"  # same model + web search
+CHEAP_MODEL = "openrouter/openai/gpt-6-luna"  # parsing and summaries
+PREDICTIONS_PER_QUESTION = 3  # the median of these is submitted
+
 
 class FallTemplateBot2026(ForecastBot):
     """
@@ -704,28 +711,21 @@ if __name__ == "__main__":
     publish_to_metaculus = True
     print_startup_banner(run_mode, will_publish=publish_to_metaculus)
 
-    # Configure the bot. The `llms=` block below is commented out to use
-    # whichever default models forecasting-tools picks based on your env vars;
-    # uncomment and edit to pin specific models.
+    # Models are pinned in the constants at the top of this file.
     template_bot = FallTemplateBot2026(
         research_reports_per_question=1,
-        predictions_per_research_report=5,
+        predictions_per_research_report=PREDICTIONS_PER_QUESTION,
         use_research_summary_to_forecast=False,
         publish_reports_to_metaculus=publish_to_metaculus,
         folder_to_save_reports_to=None,
         skip_previously_forecasted_questions=True,
         extra_metadata_in_explanation=True,
-        # llms={
-        #     "default": GeneralLlm(
-        #         model="openrouter/openai/gpt-4o",
-        #         temperature=0.3,
-        #         timeout=40,
-        #         allowed_tries=2,
-        #     ),
-        #     "summarizer": "openai/gpt-4o-mini",
-        #     "researcher": "asknews/news-summaries",
-        #     "parser": "openai/gpt-4o-mini",
-        # },
+        llms={
+            "default": GeneralLlm(model=FORECAST_MODEL, timeout=300, allowed_tries=2),
+            "researcher": GeneralLlm(model=RESEARCH_MODEL, timeout=300, allowed_tries=2),
+            "summarizer": GeneralLlm(model=CHEAP_MODEL, timeout=120, allowed_tries=2),
+            "parser": GeneralLlm(model=CHEAP_MODEL, timeout=120, allowed_tries=2),
+        },
     )
 
     # Per-mode tournament URL shown in the summary banner footer. These
